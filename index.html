@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MultiHopper Quick Router</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4">
+
+  <div id="root" class="w-full flex justify-center"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const SUPPORTED_CHAINS = [
+      { id: 'bnb', name: 'BNB Chain (BEP-20)', gasMultiplier: 1.0 },
+      { id: 'solana', name: 'Solana', gasMultiplier: 0.2 },
+      { id: 'ethereum', name: 'Ethereum', gasMultiplier: 4.5 },
+      { id: 'polygon', name: 'Polygon', gasMultiplier: 0.6 }
+    ];
+
+    function MultiHopperApp() {
+      const [fromChain, setFromChain] = useState('BNB Chain (BEP-20)');
+      const [toChain, setToChain] = useState('Solana');
+      const [amount, setAmount] = useState('');
+      const [loading, setLoading] = useState(false);
+      const [statusMessage, setStatusMessage] = useState(null);
+      const [estimatedGas, setEstimatedGas] = useState('$1.01');
+      const [recentRoutes, setRecentRoutes] = useState([]);
+
+      useEffect(() => {
+        const source = SUPPORTED_CHAINS.find(c => c.name === fromChain) || SUPPORTED_CHAINS[0];
+        const target = SUPPORTED_CHAINS.find(c => c.name === toChain) || SUPPORTED_CHAINS[1];
+        const baseFee = 0.85;
+        const calculatedFee = (baseFee * ((source.gasMultiplier + target.gasMultiplier) / 2)).toFixed(2);
+        setEstimatedGas(`$${calculatedFee}`);
+      }, [fromChain, toChain]);
+
+      const handleExecute = () => {
+        const parsedAmount = parseFloat(amount);
+
+        if (!amount || isNaN(parsedAmount) || parsedAmount <= 0) {
+          setStatusMessage({
+            type: 'error',
+            text: 'Please enter a valid transfer amount greater than 0.'
+          });
+          return;
+        }
+
+        if (fromChain === toChain) {
+          setStatusMessage({
+            type: 'error',
+            text: 'Source and destination chains cannot be identical.'
+          });
+          return;
+        }
+
+        setLoading(true);
+        setStatusMessage({
+          type: 'info',
+          text: 'Routing through optimal multi-hop liquidity pools...'
+        });
+
+        setTimeout(() => {
+          const mockTxId = '0x' + Array.from({ length: 12 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+          
+          setStatusMessage({
+            type: 'success',
+            text: `Successfully routed ${parsedAmount} USDT from ${fromChain} to ${toChain}!`
+          });
+
+          setRecentRoutes(prev => [
+            {
+              id: mockTxId,
+              from: fromChain,
+              to: toChain,
+              amount: parsedAmount,
+              fee: estimatedGas,
+              timestamp: new Date().toLocaleTimeString()
+            },
+            ...prev.slice(0, 4)
+          ]);
+
+          setLoading(false);
+        }, 1800);
+      };
+
+      return (
+        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
+          <header className="mb-6 text-center">
+            <h1 className="text-2xl font-bold tracking-tight text-indigo-400">MultiHopper Quick Router</h1>
+            <p className="text-xs text-slate-400 mt-1">Cross-Chain Liquidity & Execution Simulator</p>
+          </header>
+
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="fromChain" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                From Chain
+              </label>
+              <select
+                id="fromChain"
+                value={fromChain}
+                onChange={(e) => setFromChain(e.target.value)}
+                disabled={loading}
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+              >
+                {SUPPORTED_CHAINS.map(chain => (
+                  <option key={`from-${chain.id}`} value={chain.name}>{chain.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="toChain" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                To Chain
+              </label>
+              <select
+                id="toChain"
+                value={toChain}
+                onChange={(e) => setToChain(e.target.value)}
+                disabled={loading}
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+              >
+                {SUPPORTED_CHAINS.map(chain => (
+                  <option key={`to-${chain.id}`} value={chain.name}>{chain.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="amount" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                Amount (USDT)
+              </label>
+              <input
+                id="amount"
+                type="number"
+                min="0.01"
+                step="any"
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                disabled={loading}
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+              />
+            </div>
+
+            <div className="text-center py-1">
+              <span className="text-xs text-indigo-300 font-medium">
+                Estimated Gas Fee: {estimatedGas}
+              </span>
+            </div>
+
+            <button
+              onClick={handleExecute}
+              disabled={loading}
+              className="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none rounded-xl text-sm font-semibold tracking-wide text-white transition duration-150 shadow-lg shadow-indigo-600/20"
+            >
+              {loading ? (
+                <span className="flex items-center justify-center space-x-2">
+                  <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                  </svg>
+                  <span>Processing Route...</span>
+                </span>
+              ) : 'Execute Route'}
+            </button>
+
+            {statusMessage && (
+              <div
+                className={`p-3.5 rounded-xl text-center text-xs border leading-relaxed ${
+                  statusMessage.type === 'error'
+                    ? 'bg-rose-950/40 border-rose-800 text-rose-300'
+                    : statusMessage.type === 'success'
+                    ? 'bg-emerald-950/40 border-emerald-800 text-emerald-300'
+                    : 'bg-slate-950 border-slate-700 text-indigo-300'
+                }`}
+              >
+                {statusMessage.type === 'success' && '✅ '}
+                {statusMessage.type === 'error' && '⚠️ '}
+                {statusMessage.type === 'info' && '🔄 '}
+                {statusMessage.text}
+              </div>
+            )}
+          </div>
+
+          {recentRoutes.length > 0 && (
+            <section className="mt-6 pt-5 border-t border-slate-800">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+                Recent Executions
+              </h2>
+              <div className="space-y-2">
+                {recentRoutes.map((route) => (
+                  <div
+                    key={route.id}
+                    className="flex justify-between items-center text-xs p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80"
+                  >
+                    <div>
+                      <p className="font-medium text-slate-300">{route.amount} USDT</p>
+                      <p className="text-[10px] text-slate-500">{route.from} → {route.to}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] text-indigo-400 font-mono">{route.fee}</p>
+                      <p className="text-[10px] text-slate-500">{route.timestamp}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      );
+    }
+
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<MultiHopperApp />);
+  </script>
+</body>
+</html>
